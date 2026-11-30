@@ -56,10 +56,20 @@ Comprueba: `https://backend.jumechi-soft.com/api/v1/plana/feed` debe responder c
 
 ## 5. Tareas programadas (cron)
 
-*hPanel → Avanzado → Trabajos cron* → personalizado, **cada minuto**:
+*hPanel → sitio backend.jumechi-soft.com → Avanzado → Trabajos cron* → tipo **«PHP»**, **cada minuto**, con la ruta:
 
 ```
-cd /home/u743095127/domains/backend.jumechi-soft.com/maps-reus/backend && /opt/alt/php83/usr/bin/php artisan schedule:run >> /dev/null 2>&1
+/home/u743095127/domains/backend.jumechi-soft.com/maps-reus/backend/cron.php
+```
+
+`cron.php` equivale a `php artisan schedule:run` y apunta cada ejecución en `storage/logs/cron.log`.
+El tipo «Personalizado» (`cd … && php artisan schedule:run`) no llegaba a ejecutarse en este plan: entre
+el despliegue (24/11/2026) y el 30/11/2026 no corrió ninguna tarea.
+
+Comprobar que corre (debe aparecer una línea por minuto):
+
+```bash
+tail -3 ~/domains/backend.jumechi-soft.com/maps-reus/backend/storage/logs/cron.log
 ```
 
 Sincroniza la red de Reus a diario y reimporta el GTFS de la Generalitat cada mes.
