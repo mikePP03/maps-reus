@@ -110,6 +110,21 @@ class JourneyEtaTest extends TestCase
             ->assertJsonPath('data.arrives_next_day', true);
     }
 
+    public function test_uses_the_schedule_of_the_current_day_type(): void
+    {
+        // Sábado: la L31 pasa a las 10:20 los laborables, pero los sábados no hasta las 10:40.
+        $this->travelTo(CarbonImmutable::parse('2026-10-31 10:00', 'Europe/Madrid'));
+        $this->fakeProvider(
+            ['L60/93' => 5, 'L31/198' => 'CONSULTEU HORARI'],
+            '<h3>FEINERS</h3><p>10:20</p><h3>DISSABTES</h3><p>10:40</p><h3>FESTIUS i DIUMENGES</h3><p>Sense servei</p>',
+        );
+
+        $this->eta()->assertOk()
+            ->assertJsonPath('data.legs.1.source', 'schedule')
+            ->assertJsonPath('data.legs.1.departs_at', '10:40')
+            ->assertJsonPath('data.legs.1.next_day', false);
+    }
+
     public function test_rejects_combinations_that_do_not_exist(): void
     {
         Http::fake();

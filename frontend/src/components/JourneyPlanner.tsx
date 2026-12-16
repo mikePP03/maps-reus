@@ -243,20 +243,11 @@ export default function JourneyPlanner({
                     </span>
                     <ArrivalSummary journey={journey} eta={etas[index]} />
                   </span>
-                  <span className="mt-1 block text-[0.7rem] text-muted-foreground">
-                    {[
-                      journey.transfers === 0
-                        ? journey.lines.length
-                          ? "Directo"
-                          : null
-                        : `${journey.transfers} transbordo`,
-                      journey.bus_stops ? `${journey.bus_stops} paradas` : null,
-                      journey.walk_meters ? `${formatDistance(journey.walk_meters)} a pie` : null,
-                      journey.lines.length ? `~${journey.minutes} min sin esperas` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
+                  {journey.lines.length > 0 && journey.walk_meters > 0 && (
+                    <span className="mt-0.5 block text-[0.7rem] text-muted-foreground">
+                      {formatDistance(journey.walk_meters)} a pie
+                    </span>
+                  )}
                 </button>
               </li>
             ))}
@@ -265,11 +256,6 @@ export default function JourneyPlanner({
           {current && (
             <JourneySteps journey={current} eta={etas[results.indexOf(current)]?.data ?? null} />
           )}
-
-          <p className="text-[0.7rem] text-muted-foreground">
-            Las horas combinan el tiempo real del próximo autobús con el horario de la parada y se
-            actualizan cada 30 s. El tiempo dentro del bus es una estimación.
-          </p>
         </div>
       )}
     </div>
@@ -341,11 +327,7 @@ function JourneySteps({ journey, eta }: { journey: Journey; eta: JourneyEta | nu
               />
               {leg.type === "walk" ? (
                 <span>
-                  Camina {formatDistance(leg.meters)} (~{leg.minutes} min) hasta{" "}
-                  <strong>{leg.to.name}</strong>
-                  {leg.to.code && (
-                    <span className="text-muted-foreground"> · parada {leg.to.code}</span>
-                  )}
+                  Camina {formatDistance(leg.meters)} hasta <strong>{leg.to.name}</strong>
                 </span>
               ) : (
                 <BusStep leg={leg} eta={eta?.legs[busIndex] ?? null} transfer={busIndex > 0} />
@@ -354,12 +336,6 @@ function JourneySteps({ journey, eta }: { journey: Journey; eta: JourneyEta | nu
           );
         })}
       </ol>
-      {eta?.complete && eta.arrives_at && (
-        <p className="border-t border-border pt-2 text-sm font-semibold">
-          Llegada estimada: {eta.arrives_next_day ? "mañana a las " : ""}
-          {eta.arrives_at}
-        </p>
-      )}
     </div>
   );
 }
@@ -368,25 +344,19 @@ function BusStep({ leg, eta, transfer }: { leg: BusLeg; eta: LegEta | null; tran
   return (
     <span className="space-y-0.5">
       <span className="block">
-        {transfer ? "Transbordo: toma la " : "Toma la "}
         <span className="rounded bg-primary px-1 font-semibold text-primary-foreground">
           L{leg.line.name}
         </span>{" "}
-        en <strong>{leg.from.name}</strong>
-        {leg.from.code && <span className="text-muted-foreground"> · parada {leg.from.code}</span>}
+        <strong>{leg.from.name}</strong> → <strong>{leg.to.name}</strong>
       </span>
       {eta ? (
         <DepartureInfo eta={eta} transfer={transfer} />
       ) : (
         leg.from.code && <NextBus stop={leg.from.code} line={leg.line.id} />
       )}
-      <span className="block">
-        Baja en <strong>{leg.to.name}</strong> tras {leg.hops} parada{leg.hops === 1 ? "" : "s"} (~
-        {leg.minutes} min{eta?.arrives_at ? `, hacia las ${eta.arrives_at}` : ""})
-      </span>
       {leg.crosses_terminus && (
         <span className="block text-muted-foreground">
-          Es una línea circular: no te bajes en la cabecera, el bus continúa la vuelta.
+          Circular: sigue en el bus al pasar la cabecera.
         </span>
       )}
     </span>
@@ -396,33 +366,16 @@ function BusStep({ leg, eta, transfer }: { leg: BusLeg; eta: LegEta | null; tran
 /** Cuándo sale el bus del tramo y, en un transbordo, si llegas a tiempo o cuánto esperas. */
 function DepartureInfo({ eta, transfer }: { eta: LegEta; transfer: boolean }) {
   if (eta.source === null) {
-    return (
-      <span className="block font-medium text-destructive">
-        {eta.missed_at
-          ? `El último pasa a las ${eta.missed_at}, antes de que llegues, y el horario no tiene más.`
-          : "No hay más autobuses según el horario."}
-      </span>
-    );
+    return <span className="block font-medium text-destructive">No hay más autobuses hoy.</span>;
   }
-  const when = `${eta.next_day ? "mañana a las " : "a las "}${eta.departs_at}`;
   return (
-    <span className="block space-y-0.5">
-      {eta.missed_at && (
-        <span className="block font-medium text-destructive">
-          {transfer
-            ? `No llegas al de las ${eta.missed_at}: pasa antes de que llegues al transbordo.`
-            : `El de las ${eta.missed_at} pasa antes de que llegues a la parada.`}
-        </span>
-      )}
-      <span className="block font-medium text-primary">
-        Sale {when}
-        {eta.source === "realtime"
-          ? ` (en ${eta.departs_in} min, tiempo real)`
-          : " (según el horario)"}
-        {transfer && eta.wait_minutes !== undefined && eta.wait_minutes > 0
-          ? ` · esperas ${formatDuration(eta.wait_minutes)}`
-          : ""}
-      </span>
+    <span className="block font-medium text-primary">
+      Sale {eta.next_day ? "mañana " : ""}
+      {eta.departs_at}
+      {eta.source === "realtime" ? ` · en ${eta.departs_in} min` : ""}
+      {transfer && eta.wait_minutes !== undefined && eta.wait_minutes > 0
+        ? ` · esperas ${formatDuration(eta.wait_minutes)}`
+        : ""}
     </span>
   );
 }

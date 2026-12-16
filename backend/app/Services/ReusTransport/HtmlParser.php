@@ -54,7 +54,23 @@ class HtmlParser
         return array_values($found);
     }
 
-    /** @return array{sections:list<array{title:string,times:list<string>,message:?string}>,safe_text:string} */
+    /**
+     * Encabezados de tipo de día que usa el proveedor (en catalán), con su clave y título.
+     *
+     * @var array<string,array{day:string,title:string}>
+     */
+    private const DAY_TYPES = [
+        'weekday' => ['day' => 'weekday', 'title' => 'Laborables'],
+        'saturday' => ['day' => 'saturday', 'title' => 'Sábados'],
+        'sunday' => ['day' => 'sunday', 'title' => 'Domingos y festivos'],
+    ];
+
+    /**
+     * Horario de una línea en una parada, separado por tipo de día cuando la página lo indica
+     * (FEINERS, DISSABTES, FESTIUS i DIUMENGES). Sin esos encabezados, una sola sección con day null.
+     *
+     * @return array{sections:list<array{day:?string,title:string,times:list<string>,message:?string}>,safe_text:string}
+     */
     public function schedule(string $html): array
     {
         $crawler = new Crawler($html);
@@ -63,9 +79,48 @@ class HtmlParser
         $text = $this->text($root->text(''));
         // Se separan las etiquetas con espacios: text() pega "<p>09:50</p><p>10:50</p>" en "09:5010:50".
         $spaced = $this->text(strip_tags(str_replace('<', ' <', $root->html(''))));
-        preg_match_all('/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/', $spaced, $matches);
 
-        return ['sections' => [['title' => 'Horarios', 'times' => array_values(array_unique($matches[0])), 'message' => preg_match('/sense servei/i', $text) ? 'Sense servei' : null]], 'safe_text' => $text];
+        $parts = preg_split(
+            '/\b(FEINERS|LABORABLES|DISSABTES|FESTIUS\s+I\s+DIUMENGES|DIUMENGES\s+I\s+FESTIUS|FESTIUS|DIUMENGES)\b/iu',
+            $spaced,
+            -1,
+            PREG_SPLIT_DELIM_CAPTURE,
+        ) ?: [$spaced];
+
+        if (count($parts) === 1) {
+            return ['sections' => [['day' => null, 'title' => 'Horarios'] + $this->scheduleBlock($spaced)], 'safe_text' => $text];
+        }
+
+        $sections = [];
+        for ($i = 1; $i < count($parts); $i += 2) {
+            $type = self::DAY_TYPES[$this->dayType($parts[$i])];
+            $sections[] = $type + $this->scheduleBlock($parts[$i + 1] ?? '');
+        }
+
+        return ['sections' => $sections, 'safe_text' => $text];
+    }
+
+    private function dayType(string $heading): string
+    {
+        $heading = mb_strtoupper($heading);
+
+        return match (true) {
+            str_contains($heading, 'DISSABTES') => 'saturday',
+            str_contains($heading, 'FESTIUS'), str_contains($heading, 'DIUMENGES') => 'sunday',
+            default => 'weekday',
+        };
+    }
+
+    /** @return array{times:list<string>,message:?string} */
+    private function scheduleBlock(string $text): array
+    {
+        preg_match_all('/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/', $text, $matches);
+        $times = array_values(array_unique(array_map(
+            fn (string $time) => str_pad($time, 5, '0', STR_PAD_LEFT),
+            $matches[0],
+        )));
+
+        return ['times' => $times, 'message' => preg_match('/sense servei/i', $text) ? 'Sin servicio' : null];
     }
 
     private function extractName(Crawler $node, string $text, string $label): string

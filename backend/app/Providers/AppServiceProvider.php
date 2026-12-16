@@ -26,5 +26,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('reus-stop-arrivals', fn (Request $request) => Limit::perMinute(15)->by($request->ip()));
         RateLimiter::for('reus-places', fn (Request $request) => Limit::perMinute(30)->by($request->ip()));
         RateLimiter::for('reus-walk', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
+        // Buzón de sugerencias: pocas por persona para frenar el spam.
+        RateLimiter::for('suggestions', fn (Request $request) => [
+            Limit::perMinute(2)->by($request->ip()),
+            Limit::perHour(10)->by($request->ip()),
+        ]);
     }
 }

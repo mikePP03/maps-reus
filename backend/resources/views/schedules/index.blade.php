@@ -88,7 +88,7 @@
                     @endif
                 </div>
             @endforeach
-            @if (empty($schedule['sections'][0]['times']) && empty($schedule['sections'][0]['message']))
+            @if (collect($schedule['sections'])->every(fn ($section) => empty($section['times']) && empty($section['message'])))
                 <p class="safe-text">{{ $schedule['safe_text'] }}</p>
             @endif
         </section>

@@ -45,6 +45,28 @@ class HtmlParserTest extends TestCase
         $this->assertSame([1, 2, 3], array_column($stops, 'stop_sequence'));
     }
 
+    public function test_schedule_is_split_by_day_type(): void
+    {
+        $html = '<body><h2>Hospital 1</h2><h3>Horaris</h3><h4>FEINERS</h4><p>06:33</p><p>6:53</p><h4>DISSABTES</h4><p>Sense servei</p><h4>FESTIUS i DIUMENGES</h4><p>09:00</p><p>09:00</p></body>';
+        $sections = (new HtmlParser)->schedule($html)['sections'];
+
+        $this->assertSame(['weekday', 'saturday', 'sunday'], array_column($sections, 'day'));
+        $this->assertSame(['06:33', '06:53'], $sections[0]['times']);
+        $this->assertNull($sections[0]['message']);
+        $this->assertSame([], $sections[1]['times']);
+        $this->assertSame('Sin servicio', $sections[1]['message']);
+        $this->assertSame(['09:00'], $sections[2]['times']);
+    }
+
+    public function test_schedule_without_day_headings_is_a_single_section(): void
+    {
+        $sections = (new HtmlParser)->schedule('<main><p>09:50</p><p>10:50</p></main>')['sections'];
+
+        $this->assertCount(1, $sections);
+        $this->assertNull($sections[0]['day']);
+        $this->assertSame(['09:50', '10:50'], $sections[0]['times']);
+    }
+
     public function test_empty_parse_throws_and_cannot_be_destructively_synced(): void
     {
         $this->expectException(ProviderException::class);

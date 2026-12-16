@@ -1,13 +1,16 @@
 import { createFileRoute, ClientOnly } from "@tanstack/react-router";
-import { lazy, Suspense, useMemo, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useCallback, useMemo, useState, type CSSProperties } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { distanceKm, lineFromQuery, normalizeText, type BusStop } from "@/lib/bus-stops";
 import { useBottomSheet } from "@/lib/bottom-sheet";
 import { getCurrentPosition } from "@/lib/geo";
-import { fetchMapStops, type Journey } from "@/lib/reus-api";
+import { fetchMapStops, type CatalogLine, type Journey, type LineStop } from "@/lib/reus-api";
 import LocateControl from "@/components/LocateControl";
 import NetworkSwitch from "@/components/NetworkSwitch";
 import JourneyPlanner, { type PlannerRequest } from "@/components/JourneyPlanner";
+import LineTimetable from "@/components/LineTimetable";
+import AuthorCredit from "@/components/AuthorCredit";
+import SuggestionBox from "@/components/SuggestionBox";
 import Spinner from "@/components/Spinner";
 import StopDetails from "@/components/StopDetails";
 
@@ -27,7 +30,13 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-type Tab = "stops" | "route";
+type Tab = "stops" | "route" | "timetable";
+
+const TAB_OFFSET: Record<Tab, string> = {
+  route: "translate-x-0",
+  stops: "translate-x-[calc(100%+0.25rem)]",
+  timetable: "translate-x-[calc(200%+0.5rem)]",
+};
 
 function Index() {
   // Lo primero es decir a dónde vas; las paradas, en la segunda pestaña.
@@ -43,6 +52,14 @@ function Index() {
   const [plannerRequest, setPlannerRequest] = useState<PlannerRequest | null>(null);
   const sheet = useBottomSheet();
   const [routeLoading, setRouteLoading] = useState<string | null>(null);
+  const [timetableLine, setTimetableLine] = useState<CatalogLine | null>(null);
+  const [timetableStop, setTimetableStop] = useState<string | null>(null);
+
+  /** Parada elegida en «Horarios»: se centra en el mapa. */
+  const chooseTimetableStop = useCallback((stop: LineStop | null) => {
+    setTimetableStop(stop?.code ?? null);
+    if (stop?.lat != null && stop.lng != null) setFocus([stop.lat, stop.lng]);
+  }, []);
 
   const {
     data: stops = [],
@@ -100,7 +117,10 @@ function Index() {
 
   // Con una ruta calculada a la vista, el mapa muestra solo sus paradas: el resto distrae.
   const shownJourney = tab === "route" ? journey : null;
+  const timetableLineName = tab === "timetable" ? (timetableLine?.name ?? null) : null;
   const mapStops = useMemo(() => {
+    // En «Horarios», solo las paradas de la línea elegida.
+    if (timetableLineName) return stops.filter((stop) => stop.lines.includes(timetableLineName));
     if (!shownJourney) return results;
     const codes = new Set(
       shownJourney.legs.flatMap((leg) =>
@@ -108,7 +128,7 @@ function Index() {
       ),
     );
     return stops.filter((stop) => codes.has(stop.code));
-  }, [shownJourney, results, stops]);
+  }, [timetableLineName, shownJourney, results, stops]);
   const hasFilters = query !== "" || line !== null || (userPosition !== null && radiusKm !== null);
 
   /** «Cómo llegar aquí»: abre el planificador con la parada como destino y tu ubicación como origen. */
@@ -216,10 +236,11 @@ function Index() {
             {/* Indicador que se desliza bajo la pestaña activa. */}
             <span
               aria-hidden="true"
-              className={`absolute inset-y-1 left-1 w-[calc(50%-0.375rem)] rounded-md bg-primary shadow-sm transition-transform duration-300 ease-out ${tab === "route" ? "translate-x-0" : "translate-x-[calc(100%+0.25rem)]"}`}
+              className={`absolute inset-y-1 left-1 w-[calc((100%-1rem)/3)] rounded-md bg-primary shadow-sm transition-transform duration-300 ease-out ${TAB_OFFSET[tab]}`}
             />
             {tabButton("route", "Ir a")}
             {tabButton("stops", "Paradas")}
+            {tabButton("timetable", "Horarios")}
           </div>
         </header>
 
@@ -414,6 +435,27 @@ function Index() {
             onLoadingChange={setRouteLoading}
           />
         </div>
+
+        <div
+          id="panel-timetable"
+          role="tabpanel"
+          aria-labelledby="tab-timetable"
+          hidden={tab !== "timetable"}
+          className="ui-fade-up min-h-0 flex-1 overflow-y-auto"
+        >
+          <LineTimetable
+            line={timetableLine}
+            stop={timetableStop}
+            onLineChange={setTimetableLine}
+            onStopChange={chooseTimetableStop}
+            userPosition={userPosition}
+          />
+        </div>
+
+        <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-border px-5 py-2">
+          <SuggestionBox network="reus" />
+          <AuthorCredit />
+        </footer>
       </aside>
 
       <section className="absolute inset-0 lg:relative lg:inset-auto lg:h-full lg:flex-1">
@@ -423,6 +465,12 @@ function Index() {
               stops={mapStops}
               selectedId={selectedId}
               onSelect={(id) => {
+                // En «Horarios», tocar una parada de la línea muestra su horario.
+                const tapped = stops.find((stop) => stop.id === id);
+                if (timetableLineName && tapped) {
+                  setTimetableStop(tapped.code);
+                  return;
+                }
                 setTab("stops");
                 setSelectedId(id);
                 if (sheet.snap === "full") sheet.setSnap("half");

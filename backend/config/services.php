@@ -11,6 +11,9 @@ return [
 
     'nominatim' => ['url' => env('NOMINATIM_URL', 'https://nominatim.openstreetmap.org')],
 
+    // Buzón de sugerencias: si se indica un correo, se avisa de cada sugerencia nueva (requiere MAIL_*).
+    'suggestions' => ['notify_email' => env('SUGGESTIONS_NOTIFY_EMAIL')],
+
     // Red interurbana del Camp de Tarragona (tablas plana_*): GTFS de autobuses interurbanos de la
     // Generalitat (datos abiertos: hay que citar la fuente y la fecha). Se importan las líneas con
     // alguna parada dentro de «area» [latMín, latMáx, lngMín, lngMáx] y, si se indica, solo de los

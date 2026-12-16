@@ -15,6 +15,8 @@ import LocateControl from "@/components/LocateControl";
 import NetworkSwitch from "@/components/NetworkSwitch";
 import PlanaDepartures from "@/components/PlanaDepartures";
 import PlanaGoTo from "@/components/PlanaGoTo";
+import AuthorCredit from "@/components/AuthorCredit";
+import SuggestionBox from "@/components/SuggestionBox";
 import type { PlanaPlannerRequest } from "@/components/PlanaPlanner";
 import Spinner from "@/components/Spinner";
 
@@ -412,12 +414,18 @@ function CampPage() {
           />
         </div>
 
-        {feed.data && (
-          <p className="hidden shrink-0 border-t border-border px-5 py-2 text-[0.65rem] text-muted-foreground lg:block">
-            Datos: {feed.data.source}. Vigentes hasta el{" "}
-            {feed.data.valid_to?.split("-").reverse().join("/")}.
-          </p>
-        )}
+        <footer className="shrink-0 space-y-0.5 border-t border-border px-5 py-2">
+          {feed.data && (
+            <p className="hidden text-[0.65rem] text-muted-foreground lg:block">
+              Datos: {feed.data.source}. Vigentes hasta el{" "}
+              {feed.data.valid_to?.split("-").reverse().join("/")}.
+            </p>
+          )}
+          <div className="flex items-center justify-between gap-3">
+            <SuggestionBox network="camp-tarragona" />
+            <AuthorCredit />
+          </div>
+        </footer>
       </aside>
 
       <section className="absolute inset-0 lg:relative lg:inset-auto lg:h-full lg:flex-1">

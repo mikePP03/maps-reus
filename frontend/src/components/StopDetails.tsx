@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { fetchSchedule, fetchStopArrivals, formatArrival, type StopArrival } from "@/lib/reus-api";
+import { fetchStopArrivals, formatArrival, type StopArrival } from "@/lib/reus-api";
+import Timetable from "@/components/Timetable";
 
 const REFRESH_MS = 30_000;
 
@@ -89,54 +90,11 @@ function ArrivalRow({ code, arrival }: { code: string; arrival: StopArrival }) {
       >
         {showSchedule ? "Ocultar horario" : "Ver horario"}
       </button>
-      {showSchedule && <Schedule line={arrival.line.id} code={code} />}
-    </li>
-  );
-}
-
-function Schedule({ line, code }: { line: string; code: string }) {
-  const schedule = useQuery({
-    queryKey: ["reus", "schedule", line, code],
-    queryFn: () => fetchSchedule(line, code),
-    staleTime: 60 * 60 * 1000,
-    retry: 1,
-  });
-
-  if (schedule.isPending) {
-    return <p className="mt-1 text-[0.7rem] text-muted-foreground">Cargando horario…</p>;
-  }
-  if (schedule.isError) {
-    return <p className="mt-1 text-[0.7rem] text-destructive">{schedule.error.message}</p>;
-  }
-
-  const sections = schedule.data.sections.filter(
-    (section) => section.times.length > 0 || section.message,
-  );
-  if (sections.length === 0) {
-    return (
-      <p className="mt-1 text-[0.7rem] text-muted-foreground">El proveedor no publica horario.</p>
-    );
-  }
-
-  return (
-    <div className="mt-1 space-y-1">
-      {sections.map((section) => (
-        <div key={section.title}>
-          {section.message && (
-            <p className="text-[0.7rem] text-muted-foreground">{section.message}</p>
-          )}
-          <p className="flex flex-wrap gap-1">
-            {section.times.map((time) => (
-              <span
-                key={time}
-                className="rounded bg-secondary px-1 py-0.5 font-mono text-[0.65rem] text-secondary-foreground"
-              >
-                {time}
-              </span>
-            ))}
-          </p>
+      {showSchedule && (
+        <div className="mt-2">
+          <Timetable line={arrival.line.id} stop={code} />
         </div>
-      ))}
-    </div>
+      )}
+    </li>
   );
 }

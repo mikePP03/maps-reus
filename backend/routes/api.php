@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\PlanaController;
 use App\Http\Controllers\Api\ReusTransportController;
+use App\Http\Controllers\Api\SuggestionController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1/reus')->group(function () {
@@ -28,6 +29,9 @@ Route::prefix('v1/reus')->group(function () {
         Route::get('/schedules', [ReusTransportController::class, 'schedule']);
     });
 });
+
+// Buzón de sugerencias de la web (común a las dos redes).
+Route::post('/v1/suggestions', [SuggestionController::class, 'store'])->middleware('throttle:suggestions');
 
 // Red interurbana de Plana (GTFS de la Generalitat): solo horarios, sin tiempo real.
 Route::prefix('v1/plana')->group(function () {

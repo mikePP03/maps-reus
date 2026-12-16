@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import AuthorCredit from "@/components/AuthorCredit";
 
 type Network = "/" | "/camp-tarragona";
 
@@ -93,6 +94,8 @@ export default function WelcomeScreen({
           <CampArt />
         </Choice>
       </div>
+
+      <AuthorCredit className="welcome-fade absolute bottom-6" />
     </div>
   );
 }

@@ -81,12 +81,28 @@ export type StopArrival = {
   error: string | null;
 };
 
+/** Tipo de día del horario; null si el proveedor no lo distingue. */
+export type DayType = "weekday" | "saturday" | "sunday";
+
+export type ScheduleSection = {
+  day: DayType | null;
+  title: string;
+  times: string[];
+  message: string | null;
+};
+
 export type StopSchedule = {
   line: string;
   stop: string;
-  sections: Array<{ title: string; times: string[]; message: string | null }>;
+  sections: ScheduleSection[];
   safe_text: string;
 };
+
+/** Línea de Reus del catálogo: `id` es el código del proveedor (L60), `name` el público (60). */
+export type CatalogLine = { id: string; name: string };
+
+/** Parada de una línea, en orden de recorrido. */
+export type LineStop = { code: string; name: string; lat: number | null; lng: number | null };
 
 export type ApiResponse<T> = {
   success: boolean;
@@ -115,6 +131,36 @@ export class ApiError extends Error {
 
 /** URL de la API de la red interurbana Plana: misma raíz que la de Reus. */
 export const PLANA_API_URL = API_URL.replace(/\/reus$/, "/plana");
+
+export type SuggestionInput = {
+  category: "idea" | "error" | "otro";
+  message: string;
+  email?: string | undefined;
+  network: "reus" | "camp-tarragona";
+  /** Campo trampa para bots: debe ir vacío. */
+  website?: string | undefined;
+};
+
+/** Envía una sugerencia al buzón (POST /api/v1/suggestions). */
+export async function sendSuggestion(input: SuggestionInput): Promise<void> {
+  const base = API_URL.replace(/\/reus$/, "");
+  if (!base) {
+    throw new ApiError("Falta configurar VITE_REUS_API_URL al compilar la aplicación.", 0);
+  }
+  const response = await fetch(`${base}/suggestions`, {
+    method: "POST",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (response.ok) return;
+  const payload = (await response.json().catch(() => null)) as { message?: string } | null;
+  throw new ApiError(
+    response.status === 429
+      ? "Has enviado varias sugerencias seguidas. Prueba de nuevo en un rato."
+      : (payload?.message ?? `No se pudo enviar (estado ${response.status}).`),
+    response.status,
+  );
+}
 
 /** Petición GET a la API (de Reus por defecto) con el sobre {success, data, meta}. */
 export async function apiGet<T>(
@@ -175,6 +221,36 @@ export async function fetchStopArrivals(code: string): Promise<StopArrival[]> {
 
 export async function fetchSchedule(line: string, stop: string): Promise<StopSchedule> {
   return (await get<StopSchedule>("/schedules", { line, stop })).data;
+}
+
+export async function fetchLines(): Promise<CatalogLine[]> {
+  type Row = { external_id: string; public_name: string; active: boolean };
+  return (await get<Row[]>("/lines")).data
+    .filter((row) => row.active)
+    .map((row) => ({ id: row.external_id, name: row.public_name }))
+    .sort((a, b) => a.name.localeCompare(b.name, "es", { numeric: true }));
+}
+
+/** Paradas de una línea en orden; en las circulares la cabecera aparece al principio y al final. */
+export async function fetchLineStops(line: string): Promise<LineStop[]> {
+  type Row = {
+    external_id: string;
+    name: string;
+    latitude: string | null;
+    longitude: string | null;
+  };
+  return (await get<Row[]>(`/lines/${encodeURIComponent(line)}/stops`)).data.map((row) => ({
+    code: row.external_id,
+    name: row.name,
+    lat: row.latitude === null ? null : Number(row.latitude),
+    lng: row.longitude === null ? null : Number(row.longitude),
+  }));
+}
+
+/** Tipo de día de una fecha. Los festivos entre semana no se detectan. */
+export function dayTypeOf(date: Date): DayType {
+  const day = date.getDay();
+  return day === 6 ? "saturday" : day === 0 ? "sunday" : "weekday";
 }
 
 function endParameters(side: "from" | "to", end: JourneyEnd): Record<string, string> {

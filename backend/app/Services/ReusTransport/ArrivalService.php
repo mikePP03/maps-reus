@@ -53,7 +53,7 @@ class ArrivalService
     {
         [$busLine, $busStop] = $this->combinations->require($line, $stop);
 
-        return Cache::remember("reus:schedule:{$busLine->external_id}:{$busStop->external_id}", 21600, fn () => ['line' => $busLine->external_id, 'stop' => $busStop->external_id] + $this->parser->schedule($this->client->schedule($busLine->external_id, $busStop->external_id)));
+        return Cache::remember("reus:schedule:v2:{$busLine->external_id}:{$busStop->external_id}", 21600, fn () => ['line' => $busLine->external_id, 'stop' => $busStop->external_id] + $this->parser->schedule($this->client->schedule($busLine->external_id, $busStop->external_id)));
     }
 
     private function cacheKey(BusLine $line, Stop $stop): string

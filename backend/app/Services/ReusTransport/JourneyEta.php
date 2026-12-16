@@ -124,17 +124,32 @@ class JourneyEta
             return [];
         }
         $times = [];
-        foreach ($sections as $section) {
-            foreach ($section['times'] ?? [] as $time) {
-                [$hour, $minute] = array_map('intval', explode(':', $time));
-                $today = $now->setTime($hour, $minute);
-                $times[] = $today;
-                $times[] = $today->addDay();
+        foreach ([$now, $now->addDay()] as $date) {
+            $dayType = self::dayType($date);
+            foreach ($sections as $section) {
+                // Sin tipo de día (página sin encabezados), el horario vale para todos los días.
+                if (($section['day'] ?? null) !== null && $section['day'] !== $dayType) {
+                    continue;
+                }
+                foreach ($section['times'] ?? [] as $time) {
+                    [$hour, $minute] = array_map('intval', explode(':', $time));
+                    $times[] = $date->setTime($hour, $minute);
+                }
             }
         }
         usort($times, fn ($a, $b) => $a <=> $b);
 
         return $times;
+    }
+
+    /** Tipo de día del horario del proveedor. Los festivos entre semana no se detectan. */
+    public static function dayType(CarbonImmutable $date): string
+    {
+        return match ($date->dayOfWeekIso) {
+            6 => 'saturday',
+            7 => 'sunday',
+            default => 'weekday',
+        };
     }
 
     private function time(CarbonImmutable $moment): string
